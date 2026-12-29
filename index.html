@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mis apuestas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-180.png">
+<meta name="theme-color" content="#141930">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Apuestas">
 <style>
 @font-face{font-family:Archivo;font-weight:100 900;font-stretch:62% 125%;font-display:swap;
   src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/archivo@6.0.1/files/archivo-latin-standard-normal.woff2) format("woff2")}
@@ -293,7 +301,7 @@ Object.assign(S.cfg,store.get('ap_cfg',{}));S.bets=store.get('ap_bets',{});S.mov
 const bn=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const canon=x=>BOOKS.find(b=>bn(b)===bn(x))||x;
 function fixBooks(){const c=S.cfg,a=c.books||[];c.books=[...new Set((a.slice(0,6).join()===VIEJOS?[...BOOKS,...a.slice(6)]:a).map(canon))];if(!Array.isArray(c.fees))c.fees=[{b:'PlayDoit',p:1}]}
-function arregla(){for(const b of real()){const legs=b.legs.map(detecta),bk=b.book?canon(b.book):b.book;if(bk!==b.book||legs.some((l,i)=>l!==b.legs[i]))save({...b,book:bk,legs})}}
+function arregla(){for(const m of Object.values(S.movs)){const k=canon(m.book);if(k!==m.book)saveMov({...m,book:k})}for(const b of real()){const legs=b.legs.map(detecta),bk=b.book?canon(b.book):b.book;if(bk!==b.book||legs.some((l,i)=>l!==b.legs[i]))save({...b,book:bk,legs})}}
 fixBooks();
 const real=()=>Object.values(S.bets);
 const isDemo=()=>S.cloud!=='wait'&&S.cloud!=='login'&&!real().length&&!Object.keys(S.movs).length&&!S.cfg.noDemo;
@@ -654,7 +662,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   if(d.f&&d.f!=='q'){if(d.f==='per')S.F.day='';S.F[d.f]=t.value;S.shown=40;render();return}
   if(d.mf){S.mf[d.mf]=t.value;render();return}
   if(d.pb){const b=all().find(b=>b.id===d.pb);if(b&&t.value){save({...b,book:t.value});render();toast('Book asignado')}return}
-  if(t.id==='c-file'){t.files[0]?.text().then(x=>{const j=JSON.parse(x);if(!j.bets)throw 0;restore(Object.values(j.bets));Object.values(j.movs||{}).forEach(m=>{if(m&&/^m_/.test(m.id||''))saveMov(m)});if(j.cfg){Object.assign(S.cfg,j.cfg);fixBooks();saveCfg()}S.cal=hoy().slice(0,7);render()}).catch(()=>toast('Ese archivo no es un respaldo válido'));return}
+  if(t.id==='c-file'){t.files[0]?.text().then(x=>{const j=JSON.parse(x);if(!j.bets)throw 0;restore(Object.values(j.bets));Object.values(j.movs||{}).forEach(m=>{if(m&&/^m_/.test(m.id||''))saveMov({...m,book:canon(m.book)})});if(j.cfg){Object.assign(S.cfg,j.cfg);fixBooks();saveCfg()}S.cal=hoy().slice(0,7);render()}).catch(()=>toast('Ese archivo no es un respaldo válido'));return}
   if(!F)return;if(d.team){setTeam(d.team,t.value);const id=t.id;setTimeout(()=>{if(!F)return;const f=document.activeElement?.id;drawForm();if(f)document.getElementById(f)?.focus()},0)}
   else if(d.b==='date'){if(t.value){F.date=t.value;if(F.mode==='single'){delete F.L.gid;delete F.L.fs}drawForm();loadGames()}}else if(d.b==='pts'){F.pts=t.value;prev()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset?.act2==='newbook'){const v=e.target.value.trim();if(v){F.book=v;if(!S.cfg.books.includes(v)){S.cfg.books.push(v);saveCfg()}drawForm()}}});
