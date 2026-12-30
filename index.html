@@ -117,6 +117,7 @@ td.bar{width:26%;min-width:150px} .few{color:var(--mute);font-size:12px;margin-l
 .dots{display:flex;gap:6px} .dots i{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font:750 12px Archivo,sans-serif}
 .dots i.W{background:var(--win);border-color:var(--win);color:#06231e} .dots i.L{background:var(--loss);border-color:var(--loss);color:#2b060d} .dots i.P{border-color:var(--wait);color:var(--wait)}
 .prog{height:12px;border-radius:6px;background:var(--up);overflow:hidden;margin:10px 0 6px} .prog i{display:block;height:100%;background:var(--win)}
+dl.kv dt{align-self:center}.mo{width:130px;text-align:right;font-weight:750;background:var(--bg)}.mt{font-size:21px}
 /* saldos */
 .bks{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:16px}
 .bk{background:var(--panel);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
@@ -144,7 +145,7 @@ dialog{border:0;padding:0;color:var(--ink);background:var(--bg);box-shadow:var(-
 #ask{border-radius:14px;padding:24px;width:min(440px,92vw);background:var(--panel)} #ask p{margin:10px 0 18px;color:var(--mute)}
 #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:8px;padding:11px 18px;font-weight:650;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99;max-width:92vw} #toast.on{opacity:1}
 .empty{padding:38px 20px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:12px} .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
-#ask p.err{color:var(--lossT)}@media(max-width:760px){#toast{bottom:92px}}
+#ask p.err{color:var(--lossT)}@media(max-width:760px){.nums{gap:7px}.nums span{font-size:18px;padding:13px 3px;min-width:0}.dots{gap:4px}.dots i{width:24px;height:24px}#toast{bottom:92px}}
 [hidden]{display:none!important}
 .gate .app{display:block}.gate nav{display:none}.gate main{max-width:none;min-height:100vh;padding:24px;display:grid;place-items:center}
 .login{width:min(860px,100%);display:grid;grid-template-columns:1fr 1.15fr;background:var(--panel);border-radius:14px;overflow:hidden;position:relative}
@@ -262,6 +263,7 @@ function agg(list){const o={n:0,w:0,l:0,x:0,c:0,stake:0,net:0,be:0,bn:0};for(con
 const rec=o=>`${o.w}-${o.l}${o.x?'-'+o.x:''}`;
 
 /* Método Stofo: misma mecánica que la página anterior */
+const montoA=(win,t)=>{const o=parseOdds(t);return o?money(stakeOf(win,o)):'—'};
 const target=s=>s.length===3?s[0]+s[2]:s[0];
 function stofo(list,sn,cfgBase){
   let base=cfgBase,ser=null,inside=false,att=0,wins=0,cyc=1,run=[],cnet=0;const info={},fresh=b=>[b,b/2,b];
@@ -294,7 +296,7 @@ function suggest(b){const g=b.legs.map(grade);if(b.legs.length===1)return g[0];i
 
 /* ============ DATOS Y NUBE ============ */
 const BOOKS=['Caliente','Novibet','PlayDoit','HardRock'],VIEJOS='Caliente,bet365,Codere,Playdoit,Betcris,Pinnacle';
-const S={tab:'resumen',bets:{},movs:{},mf:{bk:'',ty:''},cfg:{target:400,base1:100,base2:100,books:[...BOOKS]},demo:null,cloud:'wait',old:0,
+const S={tab:'resumen',bets:{},movs:{},mo:{1:'-110',2:'-110'},mf:{bk:'',ty:''},cfg:{target:400,base1:100,base2:100,books:[...BOOKS]},demo:null,cloud:'wait',old:0,
   per:'mes',anc:hoy(),cal:hoy().slice(0,7),F:{per:'todo',sp:'',lg:'',ty:'',bk:'',me:'',st:'',q:'',day:''},dim:'mes',shown:40};
 let db=null,user=null,auth=null,dirty=store.get('ap_dirty',{});
 Object.assign(S.cfg,store.get('ap_cfg',{}));S.bets=store.get('ap_bets',{});S.movs=store.get('ap_movs',{});
@@ -527,7 +529,7 @@ stofo(){const A=all(),R=range('mes',hoy()),st=A.filter(b=>b.method),mn=agg(st.fi
   return `<div class="top"><h1>Método Stofo</h1></div>${banner()}<div class="sers">${Z.map((z,i)=>`<section class="panel"><div class="top" style="margin:0"><h2>Serie ${i+1}</h2><span class="m">Ciclo ${z.cyc}</span></div>
    <div class="nums">${z.ser.map((v,j)=>`<span class="${z.ser.length===1||j!==1?'on':'off'}">${money(v)}</span>`).join('')}</div>
    <div class="row" style="justify-content:space-between"><div class="dots" aria-label="${z.att} de 7 intentos">${Array.from({length:7},(_,j)=>`<i class="${z.run[j]||(z.pend&&j===z.att?'P':'')}">${z.run[j]||(z.pend&&j===z.att?'•':'')}</i>`).join('')}</div><span class="m">${z.wins} de 2 ganadas</span></div>
-   <dl class="kv" style="margin:18px 0"><dt>Siguiente apuesta, por ganar</dt><dd>${money(z.win)}</dd><dt>Monto a −110</dt><dd>${money(stakeOf(z.win,-110))}</dd><dt>Neto de este ciclo</dt><dd class="${cls(z.cnet)}">${money(z.cnet,1)}</dd><dt>Si pierdes los ${7-z.att} intentos que quedan</dt><dd class="neg">${money(-Math.round(z.risk))}</dd></dl>
+   <dl class="kv" style="margin:18px 0">${z.pend?`<dt>Apuesta pendiente</dt><dd>${money(z.pend.stake)} a ${oddsT(z.pend.odds)}</dd><dt>Por ganar</dt><dd>${money(z.pend.win)}</dd>`:`<dt>Siguiente apuesta, por ganar</dt><dd>${money(z.win)}</dd><dt><label for="mo-${i+1}">Momio</label></dt><dd><input class="mo" id="mo-${i+1}" data-mo="${i+1}" data-win="${z.win}" value="${esc(S.mo[i+1])}" placeholder="-110 o 1.91" autocomplete="off"></dd><dt>Monto a apostar</dt><dd class="mt" id="mt-${i+1}">${montoA(z.win,S.mo[i+1])}</dd>`}<dt>Neto de este ciclo</dt><dd class="${cls(z.cnet)}">${money(z.cnet,1)}</dd></dl>
    ${z.pend?`<p class="m">Tienes una pendiente en esta serie. Ciérrala antes de registrar la siguiente.</p>`:`<button class="btn pri" data-act="new" data-m="s${i+1}">Registrar intento ${z.att+1}</button>`}</section>`).join('')}</div>
   <section class="panel sec"><div class="top" style="margin:0"><h2>Objetivo de ${fd(hoy(),{month:'long'})}</h2><b><span class="${cls(mn)}">${money(mn,1)}</span> de ${money(S.cfg.target)}</b></div><div class="prog"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></div><span class="m">${pct(p)} de la meta. Histórico del método: ${money(tot.net,1)}, récord ${rec(tot)}.</span></section>
   <section class="sec"><div class="top"><h2>Últimas del método</h2><button class="btn sm" data-act="drill" data-d="me" data-v="stofo">Ver todas</button></div><div class="tks">${rec10.map(b=>ticket(b,{date:1,info:inf})).join('')||'<div class="empty"><b>Aún no hay apuestas del método</b>Registra el primer intento en cualquiera de las series.</div>'}</div></section>`},
@@ -560,10 +562,10 @@ function render(){$('#tabs').innerHTML=Object.entries(TABS).map(([k,[t,i]])=>`<b
 /* ============ FORMULARIO ============ */
 let F=null; // borrador
 const blank=()=>({lg:store.get('ap_lg','nfl'),type:'Spread',side:'',line:'',pick:'',a:null,h:null,odds:''});
-function openForm(b,method){
+function openForm(b,method,odds){
   if(b)F={id:b.id,ts:b.ts,base:b.base,mode:b.mode,date:b.date,L:b.mode==='single'?{...blank(),line:'',...b.legs[0]}:blank(),legs:b.mode==='single'?[]:clean(b.legs),odds:oddsRaw(b.odds),stake:b.stake,win:b.win,book:b.book||'',method:b.method||'',res:b.res,paid:b.paid||'',note:b.note||'',live:!!b.live,pts:b.pts||6,src:b.src?{src:b.src,method0:b.method0||b.method,date0:b.date0||b.date,stake0:b.stake0??b.stake}:null};
   else F={mode:'single',date:hoy(),L:blank(),legs:[],odds:'-110',stake:'',win:'',book:store.get('ap_book',''),method:method||'',res:'P',paid:'',note:'',live:false,pts:6};
-  if(!b&&method)fromStofo();drawForm();const d=$('#form');if(!d.open)d.showModal();loadGames();loadTeams(F.L.lg)}
+  if(!b&&method){if(odds)F.odds=odds;fromStofo()}drawForm();const d=$('#form');if(!d.open)d.showModal();loadGames();loadTeams(F.L.lg)}
 const oddsRaw=o=>o?(o>0?'+':'')+o:'';
 function fromStofo(){const n=+F.method[1],z=stofo(all().filter(b=>b.id!==F.id),n,S.cfg['base'+n]);F.win=z.win;F.stake=stakeOf(z.win,parseOdds(F.odds))||''}
 const seg=(k,v,arr)=>`<div class="chips" role="group">${arr.map(([x,t])=>`<button type="button" class="chip" data-set="${k}" data-v="${esc(x)}" aria-pressed="${x===v}">${esc(t)}</button>`).join('')}</div>`;
@@ -638,7 +640,7 @@ const ACT={
  cal(d){const [y,m]=S.cal.split('-').map(Number);S.cal=iso(new Date(y,m-1+ +d.v,1)).slice(0,7);render()}, day(d){clearF();S.F.day=d.v;ACT.tab({v:'apuestas'})},
  clearf(){clearF();render()}, more(){S.shown+=40;render()}, dim(d){S.dim=d.v;render()},
  drill(d){const k=d.d||S.dim;if(k==='mes')S.F.per=d.v,S.F.day='';else if(k==='dia')S.F.day=d.v;else if(k==='eq')S.F.q=d.t;else S.F[k]=d.v;ACT.tab({v:'apuestas'})},
- new(d){openForm(null,d.m)}, edit(d){const b=all().find(b=>b.id===d.id);if(b)openForm(b)}, closef(){$('#form').close()},
+ new(d){openForm(null,d.m,d.m&&S.mo[d.m[1]])}, edit(d){const b=all().find(b=>b.id===d.id);if(b)openForm(b)}, closef(){$('#form').close()},
  res(d){const b=all().find(b=>b.id===d.id);if(b){save({...b,res:d.v});render();toast(`${RES[d.v]}: ${money(net({...b,res:d.v}),1)}`)}},
  scores(d,e){scores(e)}, link(d,e){link(e)}, game(d){const g=F.games.find(x=>x.gid===d.v);Object.assign(F.L,{gid:g.gid,a:g.a,h:g.h,tm:g.tm,d:F.date});if(g.fs)F.L.fs=g.fs;else delete F.L.fs;drawForm()},
  addl(){if(!addLeg()){$('#ferr').textContent='Falta la selección o la línea de este leg';return}drawForm()}, rml(d){F.legs.splice(+d.v,1);parlayOdds();drawForm()},
@@ -656,7 +658,7 @@ document.addEventListener('click',e=>{const s=e.target.closest('[data-set]');if(
    drawForm();return}
   const a=e.target.closest('[data-act]');if(a)ACT[a.dataset.act]?.(a.dataset,a)});
 function money3(){F.win=winOf(num(F.stake),parseOdds(F.odds))||''}
-document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(/^mv-[abtf]$/.test(t.id)){comi(t.id!=='mv-f');return}if(d.f==='q'){S.F.q=t.value;const p=t.selectionStart;render();const n=$('[data-f=q]');n.focus();n.setSelectionRange(p,p);return}
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.mo){S.mo[d.mo]=t.value;$('#mt-'+d.mo).textContent=montoA(+d.win,t.value);return}if(/^mv-[abtf]$/.test(t.id)){comi(t.id!=='mv-f');return}if(d.f==='q'){S.F.q=t.value;const p=t.selectionStart;render();const n=$('[data-f=q]');n.focus();n.setSelectionRange(p,p);return}
   if(!F)return;if(t.id==='i-tq'){F.tq=t.value;drawTeams();return}if(d.l){F.L[d.l]=t.value.replace('−','-');prev()}else if(d.b&&d.b!=='date'&&d.b!=='pts'){F[d.b]=t.type==='checkbox'?t.checked:t.value;if(['odds','stake','win'].includes(d.b))money2(d.b);prev()}});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   if(d.f&&d.f!=='q'){if(d.f==='per')S.F.day='';S.F[d.f]=t.value;S.shown=40;render();return}
