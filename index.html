@@ -131,7 +131,7 @@ dl.kv dt{align-self:center}.mo{width:130px;text-align:right;font-weight:750;back
 .tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;max-height:270px;overflow:auto;padding:2px}
 .tgb{border:1px solid var(--line);background:linear-gradient(var(--tc) 0 32px,var(--panel) 32px);border-radius:10px;padding:14px 4px 8px;display:grid;justify-items:center;gap:6px;font-size:12.5px;font-weight:650;line-height:1.2;text-align:center}
 .tgb .disc{box-shadow:0 0 0 3px var(--panel)}.tgb[aria-pressed=true]{border-color:var(--act);box-shadow:inset 0 0 0 2px var(--act)}
-.disc.ico{font-size:27px}
+.disc.ico{font-size:27px}.chip[disabled]{opacity:.5;cursor:default}.chip small{font-weight:400}
 dialog{border:0;padding:0;color:var(--ink);background:var(--bg);box-shadow:var(--shadow)} dialog::backdrop{background:rgba(8,11,28,.65)}
 #form{margin:0 0 0 auto;width:min(640px,100vw);max-width:none;height:100dvh;max-height:none}
 #form[open]{display:flex;flex-direction:column}
@@ -250,7 +250,11 @@ const settled=b=>b.res!=='P';
 function lgOf(b){const s=[...new Set(b.legs.map(l=>l.lg))];return s.length===1?s[0]:'multi'}
 const lgName=k=>k==='multi'?'Varias ligas':(LG[k]||LG.otro)[0];
 const spOf=b=>{const s=[...new Set(b.legs.map(l=>(LG[l.lg]||LG.otro)[1]))];return s.length===1?s[0]:'Multideporte'};
-const typeOf=b=>b.mode==='parlay'?'Parlay':b.mode==='teaser'?'Teaser':b.legs[0].type;
+const MODOS=[['single','Sencilla'],['parlay','Parlay'],['sgp','Same Game Parlay'],['teaser','Teaser']];
+const mismo=L=>{const f=L[0];return L.length>1&&L.every(q=>q.lg===f.lg&&(q.gid&&f.gid?q.gid===f.gid:!!(f.a||f.h)&&[q.a,q.h].some(t=>t&&[f.a,f.h].some(u=>u&&u.n===t.n))))};
+// en lo importado del CSV, los legs del mismo juego se muestran como Same Game Parlay; lo que tú edites manda
+const modo=b=>b.src&&!b.mset&&b.mode!=='single'&&mismo(b.legs)?'sgp':b.mode;
+const typeOf=b=>{const m=modo(b);return m==='single'?b.legs[0].type:MODOS.find(x=>x[0]===m)[1]};
 const teamOf=l=>l.type==='Moneyline'||l.type==='Spread'?(l.side==='a'?l.a:l.side==='h'?l.h:null):null;
 function pickText(l){const n=l.side==='a'?l.a?.s:l.side==='h'?l.h?.s:'';const ln=l.line===''||l.line==null?'':+l.line;
   if(l.type==='Moneyline'&&l.side)return l.side==='d'?'Empate':(n||'')+' ML';
@@ -441,15 +445,16 @@ const soc=l=>/^soccer/.test(LG[l.lg]?.[3]||'');
 function duo(l){return soc(l)?[l.h,l.a]:[l.a,l.h]}
 const vs=l=>{const [x,y]=duo(l);return x&&y?`${esc(x.s)} ${soc(l)?'vs':'@'} ${esc(y.s)}`:esc((x||y)?.s||'')};
 function ticket(b,o={}){const one=b.legs.length<2,l=b.legs[0]||{},[t1,t2]=duo(l),ic=k=>(LG[k]||LG.otro)[2];let duel;
-  if(!one){const ts=b.legs.map(q=>teamOf(q)||q.a||q.h||{a:ic(q.lg)}).filter((t,i,L)=>!t.n||L.findIndex(x=>x.n===t.n)===i).slice(0,6);duel=`<div class="duel multi" style="--c1:${esc(ts[0].c||'#44507d')};--c2:${esc((ts[1]||ts[0]).c||'#2c3560')}">${ts.map(t=>disc(t,ts.length>2?'s':'')).join('')}</div>`}
+  const sgp=modo(b)==='sgp',gm=sgp&&b.legs.find(q=>q.a&&q.h);if(gm){const [x,y]=duo(gm);duel=`<div class="duel" style="--c1:${esc(x.c)};--c2:${esc(y.c)}">${[x,y].map(t=>`<span class="tm">${disc(t)}${esc(t.a||'')}</span>`).join('')}</div>`}
+  else if(!one){const ts=b.legs.map(q=>teamOf(q)||q.a||q.h||{a:ic(q.lg)}).filter((t,i,L)=>!t.n||L.findIndex(x=>x.n===t.n)===i).slice(0,6);duel=`<div class="duel multi" style="--c1:${esc(ts[0].c||'#44507d')};--c2:${esc((ts[1]||ts[0]).c||'#2c3560')}">${ts.map(t=>disc(t,ts.length>2?'s':'')).join('')}</div>`}
   else if(t1&&t2)duel=`<div class="duel" style="--c1:${esc(t1.c)};--c2:${esc(t2.c)}">${[t1,t2].map(t=>`<span class="tm">${disc(t)}${esc(t.a||'')}</span>`).join('')}</div>`;
   else duel=`<div class="duel solo" style="--c1:${esc((t1||t2)?.c||'#3A4576')}">${t1||t2?disc(t1||t2):`<span class="disc ico">${ic(l.lg)}</span>`}</div>`;
   const n=net(b),si=o.info?.[b.id],sg=b.res==='P'?suggest(b):null,fs=one&&l.fs;
-  const meta=[lgName(lgOf(b)),typeOf(b)+(b.pts?` ${b.pts} pts`:''),b.book,b.live?'En vivo':'',o.date?cap(fd(b.date)):'',l.tm&&one?l.tm:''].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')+(b.method?`<span class="st">${MET[b.method]}${si?`, intento ${si.att} de 7`:''}</span>`:'');
+  const meta=[lgName(lgOf(b)),typeOf(b)+(b.pts?` ${b.pts} pts`:''),b.book,b.live?'En vivo':'',o.date?cap(fd(b.date)):'',l.tm&&(one||modo(b)==='sgp')?(l.d&&l.d!==b.date?'Juega '+fd(l.d)+', ':'')+l.tm:''].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')+(b.method?`<span class="st">${MET[b.method]}${si?`, intento ${si.att} de 7`:''}</span>`:'');
   const mark={W:'✓',L:'✕',X:'='};
-  return `<article class="tk">${duel}<div class="info"><div class="pick">${one?esc(l.pick||pickText(l)||'Tu selección'):`${b.mode==='teaser'?'Teaser':'Parlay'} de ${b.legs.length} legs`}</div>
+  return `<article class="tk">${duel}<div class="info"><div class="pick">${one?esc(l.pick||pickText(l)||'Tu selección'):`${typeOf(b)} de ${b.legs.length} legs`}</div>${gm?`<div>${vs(gm)}${gm.fs?` <b>${soc(gm)?gm.fs.h+'-'+gm.fs.a:gm.fs.a+'-'+gm.fs.h}${gm.fs.fin?' final':' en juego'}</b>`:''}</div>`:''}
    ${one&&t1&&t2?`<div>${l.type==='Futuro'?esc(t1.n)+' y '+esc(t2.n):vs(l)}${fs?` <b>${soc(l)?fs.h+'-'+fs.a:fs.a+'-'+fs.h}${fs.fin?' final':' en juego'}</b>`:''}</div>`:''}
-   ${one?'':`<ul class="legs">${b.legs.map(q=>{const g=grade(q);return `<li>${disc(teamOf(q)||q.h||q.a||{a:ic(q.lg)},'xs')}<span><b>${esc(q.pick)}</b> <span class="m">${vs(q)}</span> ${g?`<b class="${g==='W'?'pos':g==='L'?'neg':''}">${mark[g]}</b>`:''}</span></li>`}).join('')}</ul>`}
+   ${one?'':`<ul class="legs">${b.legs.map(q=>{const g=grade(q);return `<li>${disc(teamOf(q)||q.h||q.a||{a:ic(q.lg)},'xs')}<span><b>${esc(q.pick)}</b> ${sgp?'':`<span class="m">${vs(q)}</span>`} ${g?`<b class="${g==='W'?'pos':g==='L'?'neg':''}">${mark[g]}</b>`:''}</span></li>`}).join('')}</ul>`}
    <div class="meta">${meta}</div>${b.note?`<div class="m">${esc(b.note)}</div>`:''}${sg&&!o.ro?`<div class="sug">Según el marcador: ${RES[sg].toLowerCase()}. Confírmalo abajo.</div>`:''}
    ${o.ro?'':`<div class="acts">${b.res==='P'?`<button class="btn sm w" data-act="res" data-id="${esc(b.id)}" data-v="W">Ganada</button><button class="btn sm l" data-act="res" data-id="${esc(b.id)}" data-v="L">Perdida</button><button class="btn sm" data-act="res" data-id="${esc(b.id)}" data-v="X">Push</button>`:''}<button class="btn sm" data-act="edit" data-id="${esc(b.id)}">Editar</button></div>`}</div>
    <div class="stub">${b.res==='P'?`<span class="m">Apostado ${money(b.stake)}</span><span class="amt">${money(b.win)}</span><span class="m">por ganar a ${oddsT(b.odds)}</span>`:`<span class="${b.res==='W'?'pos':b.res==='L'?'neg':'m'}"><b>${RES[b.res]}</b></span><span class="amt ${cls(n)}">${money(n,1)}</span><span class="m">${money(b.stake)} a ${oddsT(b.odds)}</span>`}</div></article>`}
@@ -573,13 +578,13 @@ function render(){$('#tabs').innerHTML=Object.entries(TABS).map(([k,[t,i]])=>`<b
 let F=null; // borrador
 const blank=()=>({lg:store.get('ap_lg','nfl'),type:'Spread',side:'',line:'',pick:'',a:null,h:null,odds:''});
 function openForm(b,method,odds){
-  if(b)F={id:b.id,ts:b.ts,base:b.base,mode:b.mode,date:b.date,L:b.mode==='single'?{...blank(),line:'',...b.legs[0]}:blank(),legs:b.mode==='single'?[]:clean(b.legs),odds:oddsRaw(b.odds),stake:b.stake,win:b.win,book:b.book||'',method:b.method||'',res:b.res,paid:b.paid||'',note:b.note||'',live:!!b.live,pts:b.pts||6,src:b.src?{src:b.src,method0:b.method0||b.method,date0:b.date0||b.date,stake0:b.stake0??b.stake}:null};
+  if(b)F={id:b.id,ts:b.ts,base:b.base,mode:modo(b),date:b.date,L:b.mode==='single'?{...blank(),line:'',...b.legs[0]}:blank(),legs:b.mode==='single'?[]:clean(b.legs),odds:oddsRaw(b.odds),stake:b.stake,win:b.win,book:b.book||'',method:b.method||'',res:b.res,paid:b.paid||'',note:b.note||'',live:!!b.live,pts:b.pts||6,src:b.src?{src:b.src,method0:b.method0||b.method,date0:b.date0||b.date,stake0:b.stake0??b.stake}:null};
   else F={mode:'single',date:hoy(),L:blank(),legs:[],odds:'-110',stake:'',win:'',book:store.get('ap_book',''),method:method||'',res:'P',paid:'',note:'',live:false,pts:6};
   if(!b&&method){if(odds)F.odds=odds;fromStofo()}drawForm();const d=$('#form');if(!d.open)d.showModal();loadGames();loadTeams(F.L.lg)}
 const oddsRaw=o=>o?(o>0?'+':'')+o:'';
 function fromStofo(){const n=+F.method[1],z=stofo(all().filter(b=>b.id!==F.id),n,S.cfg['base'+n]);F.win=z.win;F.stake=stakeOf(z.win,parseOdds(F.odds))||''}
 const seg=(k,v,arr)=>`<div class="chips" role="group">${arr.map(([x,t])=>`<button type="button" class="chip" data-set="${k}" data-v="${esc(x)}" aria-pressed="${x===v}">${esc(t)}</button>`).join('')}</div>`;
-function drawForm(){const l=F.L,multi=F.mode!=='single',sc=$('#form .fb')?.scrollTop||0,s=soc(l),A=l.a?.s||'Visitante',H=l.h?.s||'Local';
+function drawForm(){const l=F.L,multi=F.mode!=='single',sgp=F.mode==='sgp',fijo=sgp&&F.legs.length>0,sc=$('#form .fb')?.scrollTop||0,s=soc(l),A=l.a?.s||'Visitante',H=l.h?.s||'Local';
   const tf=(k,t)=>`<div class="f"><label for="i-${k}">${t}</label><input id="i-${k}" data-team="${k}" list="dl-teams" autocomplete="off" value="${esc(l[k]?.n||'')}" placeholder="Escribe el equipo"></div>`;
   const pickUI=l.type==='Moneyline'?seg('side',l.side,s?[['h',H],['d','Empate'],['a',A]]:[['a',A],['h',H]]):
    l.type==='Spread'?`<div class="g2" style="align-items:center">${seg('side',l.side,s?[['h',H],['a',A]]:[['a',A],['h',H]])}<input data-l="line" inputmode="text" aria-label="Línea" value="${esc(l.line)}" placeholder="Línea, ej. -3.5"></div>`:
@@ -587,15 +592,16 @@ function drawForm(){const l=F.L,multi=F.mode!=='single',sc=$('#form .fb')?.scrol
    l.type==='Futuro'?`<div class="chips">${(FUTMK[l.lg]||(soc(l)?FUTMK._fut:LG[l.lg]?.[3]?FUTMK._us:[])).map(x=>`<button type="button" class="chip" data-act="mk" data-v="${esc(x)}" aria-pressed="${l.pick.endsWith(x)}">${esc(x)}</button>`).join('')}</div><input data-l="pick" aria-label="Selección" value="${esc(l.pick)}" placeholder="Ej. Steelers - Clasifica a playoffs: No">`:
    `<input data-l="pick" aria-label="Selección" value="${esc(l.pick)}" placeholder="Ej. Mahomes over 1.5 TD">`;
   $('#form').innerHTML=`<div class="fh"><h2>${F.id?'Editar apuesta':'Nueva apuesta'}</h2><button class="btn ic" data-act="closef" aria-label="Cerrar">✕</button></div><div class="fb">
-  <div class="row" style="justify-content:space-between">${seg('mode',F.mode,[['single','Sencilla'],['parlay','Parlay'],['teaser','Teaser']])}<input type="date" data-b="date" aria-label="Fecha" value="${F.date}" style="width:auto"></div>
-  ${multi&&F.legs.length?`<div class="f"><span class="lb">Legs</span><ul class="legs">${F.legs.map((q,i)=>`<li>${disc(teamOf(q)||q.h||q.a||{a:'?'},'xs')}<span style="flex:1"><b>${esc(q.pick)}</b> <span class="m">${vs(q)}</span></span><button class="btn sm" data-act="rml" data-v="${i}">Quitar</button></li>`).join('')}</ul></div>`:''}
-  <div class="f"><span class="lb">${multi?'Liga del leg '+(F.legs.length+1):'Liga'}</span>${ligas(l.lg)}</div>
-  ${LG[l.lg]?.[3]&&l.type!=='Futuro'?`<div class="f"><span class="lb">Partidos del ${fd(F.date,{weekday:'long',day:'numeric',month:'long'})}</span><div id="games" class="m">Buscando partidos…</div></div>`:''}
-  ${l.type==='Futuro'?'':`<div class="g2">${s?tf('h','Local')+tf('a','Visitante'):tf('a','Visitante')+tf('h','Local')}</div>`}
-  <div class="f"><span class="lb">Tipo de apuesta</span>${seg('type',l.type,TIPOS.map(t=>[t,t]))}</div>
+  <div class="f"><span class="lb">¿Qué vas a registrar?</span>${seg('mode',F.mode,MODOS)}</div>
+  <div class="f"><label for="i-date">Fecha en que apuestas</label><input type="date" id="i-date" data-b="date" value="${F.date}" style="max-width:220px"></div>
+  ${multi&&F.legs.length?`<div class="f"><span class="lb">Legs</span><ul class="legs">${F.legs.map((q,i)=>`<li>${disc(teamOf(q)||q.h||q.a||{a:'?'},'xs')}<span style="flex:1"><b>${esc(q.pick)}</b> <span class="m">${sgp?'':vs(q)}</span></span><button class="btn sm" data-act="rml" data-v="${i}">Quitar</button></li>`).join('')}</ul></div>`:''}
+  ${fijo?`<div class="f"><span class="lb">Partido</span><div>${vs(l)||lgName(l.lg)} <span class="m">Todos los legs son de este juego. Para cambiarlo, quita los legs.</span></div></div>`:`<div class="f"><span class="lb">${multi&&!sgp?'Liga del leg '+(F.legs.length+1):'Liga'}</span>${ligas(l.lg)}</div>`}
+  ${LG[l.lg]?.[3]&&l.type!=='Futuro'&&!fijo?`<div class="f"><span class="lb">Partidos</span><div id="games" class="m">Buscando partidos…</div></div>`:''}
+  ${l.type==='Futuro'||fijo?'':`<div class="g2">${s?tf('h','Local')+tf('a','Visitante'):tf('a','Visitante')+tf('h','Local')}</div>`}
+  <div class="f"><span class="lb">${multi?'Tipo del leg '+(F.legs.length+1):'Tipo de apuesta'}</span>${seg('type',l.type,TIPOS.filter(t=>!sgp||t!=='Futuro').map(t=>[t,t]))}${multi?'':`<div class="chips" role="group" aria-label="Combinadas">${MODOS.slice(1).map(([k,t])=>`<button type="button" class="chip" data-set="mode" data-v="${k}">${t}</button>`).join('')}</div>`}</div>
   ${l.type==='Futuro'&&LG[l.lg]?.[3]?`<div class="f"><label for="i-tq">Equipo${l.a?`: ${esc(l.a.n)}${l.h?' y '+esc(l.h.n):''}`:' (puedes elegir hasta 2)'}</label><input id="i-tq" type="search" autocomplete="off" placeholder="Buscar equipo" value="${esc(F.tq||'')}"><div id="tg" class="tg"></div></div>`:''}
-  <div class="f"><span class="lb">Selección</span>${pickUI}</div>
-  ${multi?`<div class="row">${F.mode==='parlay'?`<input data-l="odds" aria-label="Momio del leg" value="${esc(l.odds)}" placeholder="Momio del leg" style="width:150px">`:`<label class="row">Puntos <select data-b="pts" style="width:auto">${opts(String(F.pts),['6','6.5','7','10'].map(x=>[x,x]))}</select></label>`}<button class="btn" data-act="addl">Agregar leg</button></div>`:''}
+  <div class="f"><span class="lb">Selección</span>${pickUI}${sgp?'<span class="m">Escribe la línea como viene en tu boleto, ya movida si la ajustaste.</span>':''}</div>
+  ${multi?`<div class="row">${F.mode==='parlay'?`<input data-l="odds" aria-label="Momio del leg" value="${esc(l.odds)}" placeholder="Momio del leg" style="width:150px">`:sgp?'':`<label class="row">Puntos <select data-b="pts" style="width:auto">${opts(String(F.pts),['6','6.5','7','10'].map(x=>[x,x]))}</select></label>`}<button class="btn" data-act="addl">Agregar leg</button></div>`:''}
   <div class="g3"><div class="f"><label for="i-odds">Momio${multi?' total':''}</label><input id="i-odds" data-b="odds" value="${esc(F.odds)}" placeholder="-110 o 1.91"></div><div class="f"><label for="i-stake">Apostado (MXN)</label><input id="i-stake" data-b="stake" inputmode="decimal" value="${esc(F.stake)}" placeholder="0"></div><div class="f"><label for="i-win">Por ganar (MXN)</label><input id="i-win" data-b="win" inputmode="decimal" value="${esc(F.win)}" placeholder="0"></div></div>
   <div class="f"><span class="lb">Book</span>${seg('book',F.book,[...new Set([...S.cfg.books,...(F.book?[F.book]:[])])].map(x=>[x,x]))}<input data-act2="newbook" aria-label="Otro book" placeholder="Otro book: escríbelo y presiona Enter" style="max-width:320px">${(()=>{const o=F.book&&saldo(F.book);return o&&o.v!=null&&!isDemo()?`<span class="m">Disponible en ${esc(F.book)}: <b>${money(o.v)}</b></span>`:''})()}</div>
   <div class="f"><span class="lb">Método</span>${seg('method',F.method,Object.entries(MET))}</div>
@@ -609,24 +615,29 @@ function ligas(v){const c=(k,t,on)=>`<button type="button" class="chip" data-set
   return `<div class="chips" role="group">${base.map(k=>c(k,nm(k),k===v)).join('')}${c('_fut','⚽ Futbol',fu)}${c('ufc',nm('ufc'),v==='ufc')}${!fu&&v!=='ufc'&&!base.includes(v)&&LG[v]?c(v,nm(v),true):''}</div>${fu?`<div class="chips sub" role="group" aria-label="Liga de futbol">${[...FUT,...(FUT.includes(v)?[]:[v])].map(k=>c(k,LG[k][0],k===v)).join('')}</div>`:''}`}
 const legOK=l=>!!(['Moneyline','Spread','Total'].includes(l.type)?l.side&&(l.type==='Moneyline'||l.line!==''&&l.line!=null&&isFinite(+l.line))&&(l.side==='a'?l.a:l.side==='h'?l.h:true):l.pick.trim());
 function finLeg(l){const q={...l,pick:pickText(l)};if(!['Moneyline','Spread','Total'].includes(l.type)){q.side='';q.line=''}if(q.line!=='')q.line=+q.line;if(!q.gid)delete q.fs;return detecta(q)}
-function draftBet(){const multi=F.mode!=='single';const legs=multi?(F.legs.length?F.legs:[finLeg(F.L)]):[finLeg(F.L)];return {id:F.id||'x',ts:F.ts||0,date:F.date,mode:F.mode,legs,odds:parseOdds(F.odds),stake:num(F.stake),win:num(F.win),res:F.res,paid:num(F.paid),method:F.method,book:F.book,note:F.note.trim(),live:F.live,pts:F.mode==='teaser'?+F.pts:0,base:F.base,...(F.src||{})}}
+function draftBet(){const multi=F.mode!=='single';const legs=multi?(F.legs.length?F.legs:[finLeg(F.L)]):[finLeg(F.L)];return {id:F.id||'x',ts:F.ts||0,date:F.date,mode:F.mode,legs,odds:parseOdds(F.odds),stake:num(F.stake),win:num(F.win),res:F.res,paid:num(F.paid),method:F.method,book:F.book,note:F.note.trim(),live:F.live,pts:F.mode==='teaser'?+F.pts:0,base:F.base,...(F.src||{}),...(F.id&&F.src?{mset:1}:{})}}
 function prev(){const e=$('#prev');if(e)e.innerHTML=ticket(draftBet(),{ro:1,date:1})}
-let gt=0;async function loadGames(){const me=++gt,{lg}=F.L,date=F.date;F.games=null;if(!LG[lg]?.[3])return;let g;try{g=await games(lg,date)}catch{g='err'}if(me!==gt||!F)return;F.games=g;drawGames()}
+let gt=0;async function loadGames(){const me=++gt,{lg}=F.L,date=F.date;F.games=null;if(!LG[lg]?.[3])return;let bad=0;
+  const dia=async n=>{const d=iso(add(D(date),n));try{return {d,g:(await games(lg,d)).map(x=>({...x,d}))}}catch{bad++;return {d,g:[]}}};
+  let G=await Promise.all([0,1,2].map(dia)); // el día elegido y los dos siguientes
+  if(!bad&&/^(nfl|ncaaf)$/.test(lg)&&!G.some(x=>x.g.length))G=[...G,...(await Promise.all([3,4,5,6].map(dia))).filter(x=>x.g.length)];
+  if(me!==gt||!F)return;F.games=bad===G.length?'err':G;const s=G.find(x=>x.d===F.L.d&&F.L.gid)||G.find(x=>x.g.length)||G[0];F.gday=s.d;drawGames()}
 function drawGames(){const e=$('#games');if(!e)return;const g=F.games;if(g==='err'){e.className='m';e.textContent='No se pudo consultar ESPN. Escribe los equipos abajo.';return}
-  if(!g.length){e.className='m';e.textContent='No hay partidos ese día. Cambia la fecha o escribe los equipos abajo.';return}
-  e.className='games';e.innerHTML=g.map(x=>{const o=soc(F.L)?['h','a']:['a','h'];return `<button type="button" class="game" data-act="game" data-v="${esc(x.gid)}" aria-pressed="${F.L.gid===x.gid}">${o.map(k=>`<div>${disc(x[k],'xs')}<span style="flex:1">${esc(x[k].s)}</span>${x.fs?esc(x.fs[k]):''}</div>`).join('')}<small>${x.state==='pre'?x.tm:x.state==='in'?'En juego':'Final'}</small></button>`}).join('')}
+  if(!g.some(x=>x.g.length)){e.className='m';e.textContent='No hay partidos en estos días. Cambia la fecha o escribe los equipos abajo.';return}
+  const nom=d=>d===hoy()?'Hoy':d===iso(add(new Date(),1))?'Mañana':cap(fd(d,{weekday:'short',day:'numeric',month:'short'}));e.className='';
+  e.innerHTML=`<div class="chips" role="group" aria-label="Día" style="margin-bottom:10px">${g.map(x=>`<button type="button" class="chip" data-act="gday" data-v="${x.d}" aria-pressed="${x.d===F.gday}" ${x.g.length?'':'disabled'}>${nom(x.d)} <small>${x.g.length||'sin juegos'}</small></button>`).join('')}</div><div class="games">`+g.find(x=>x.d===F.gday).g.map(x=>{const o=soc(F.L)?['h','a']:['a','h'];return `<button type="button" class="game" data-act="game" data-v="${esc(x.gid)}" aria-pressed="${F.L.gid===x.gid}">${o.map(k=>`<div>${disc(x[k],'xs')}<span style="flex:1">${esc(x[k].s)}</span>${x.fs?esc(x.fs[k]):''}</div>`).join('')}<small>${x.state==='pre'?x.tm:x.state==='in'?'En juego':'Final'}</small></button>`}).join('')+'</div>'}
 function drawTeams(){const e=$('#tg');if(!e||!F)return;const T=TEAMS[F.L.lg];if(!T){e.className='m';e.textContent=F.noTeams?'No se pudo consultar ESPN. Escribe el equipo en la selección.':'Cargando equipos…';return}
   const q=nz(F.tq),on=t=>[F.L.a,F.L.h].some(x=>x&&x.n===t.n),L=T.filter(t=>on(t)||!q||nz(t.n).includes(q)||nz(t.a)===q).sort((a,b)=>on(b)-on(a)),V=L.slice(0,40);e.className='tg';
   e.innerHTML=V.map(t=>`<button type="button" class="tgb" style="--tc:${esc(t.c)}" data-act="tm" data-v="${esc(t.n)}" aria-pressed="${on(t)}">${disc(t,'s')}<span>${esc(t.s)}</span></button>`).join('')+(L.length>V.length?`<span class="m" style="grid-column:1/-1">Hay ${L.length-V.length} más. Escribe el nombre para encontrarlo.</span>`:'')+(L.length?'':'<span class="m" style="grid-column:1/-1">Ningún equipo coincide.</span>')}
 const quita=(p,t)=>t&&p.startsWith(t.s+' - ')?p.slice(t.s.length+3):p;
 function detecta(l){if(l.type!=='Futuro'||l.a||!EQ[l.lg])return l;const w=' '+String(l.pick).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ')+' ',h=TEAMS[l.lg].filter(t=>w.includes(' '+t.s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ')+' '));return h.length===1?{...l,a:h[0]}:l}
 function setTeam(k,v){v=v.trim();const t=(TEAMS[F.L.lg]||[]).find(t=>[t.n,t.s,t.a].some(x=>x.toLowerCase()===v.toLowerCase()));F.L[k]=v?(t||{a:v.replace(/[^\p{L}\d ]/gu,'').split(/\s+/).map(w=>w[0]).join('').slice(0,3).toUpperCase()||v.slice(0,3).toUpperCase(),s:v,n:v,c:k==='a'?'#4a5590':'#35406f',l:''}):null;delete F.L.gid;delete F.L.fs;delete F.L.tm}
-function parlayOdds(){if(F.mode==='parlay'&&F.legs.length>1&&F.legs.every(l=>parseOdds(l.odds))){F.odds=oddsRaw(Math.round(toAm(F.legs.reduce((a,l)=>a*dec(parseOdds(l.odds)),1))));F.win=winOf(num(F.stake),parseOdds(F.odds))||''}}
-function addLeg(){if(!legOK(F.L))return false;F.legs.push(finLeg(F.L));F.L={...blank(),lg:F.L.lg,type:F.L.type};parlayOdds();return true}
+function parlayOdds(){if(F.mode==='parlay'&&F.legs.length>1&&F.legs.every(l=>parseOdds(l.odds))){F.odds=oddsRaw(Math.round(toAm(F.legs.reduce((a,l)=>a*dec(parseOdds(l.odds)),1))));money3()}}
+function addLeg(){if(!legOK(F.L))return false;F.legs.push(finLeg(F.L));const o=F.L;F.L={...blank(),lg:o.lg,type:o.type};if(F.mode==='sgp'){F.L.type=/^(Spread|Moneyline)$/.test(o.type)?'Total':o.type;for(const k of ['a','h','gid','tm','d','fs'])if(o[k]!=null)F.L[k]=o[k]}parlayOdds();return true}
 function money2(k){const o=parseOdds(F.odds);if(k==='odds'){if(F.method&&num(F.win))F.stake=stakeOf(num(F.win),o)||'';else F.win=winOf(num(F.stake),o)||''}else if(k==='stake')F.win=winOf(num(F.stake),o)||'';else if(k==='win')F.stake=stakeOf(num(F.win),o)||'';
   for(const x of ['stake','win'])if(x!==k)$('#i-'+x).value=F[x]}
 function saveBet(){const er=m=>{$('#ferr').textContent=m};const multi=F.mode!=='single';
-  if(multi){const l=F.L;if(legOK(l))addLeg();else if(l.side||l.pick||l.a||l.h){drawForm();return er('Completa el último leg o vacíalo')}if(F.legs.length<(F.id?1:2)){drawForm();return er('Agrega al menos 2 legs')}}
+  if(multi){const l=F.L;if(legOK(l))addLeg();else if(l.side||l.pick||(F.mode!=='sgp'&&(l.a||l.h))){drawForm();return er('Completa el último leg o vacíalo')}if(F.legs.length<(F.id?1:2)){drawForm();return er('Agrega al menos 2 legs')}if(F.mode==='sgp'&&F.legs.length>1&&F.legs.some(q=>q.a||q.h)&&!mismo(F.legs)){drawForm();return er('En Same Game Parlay todos los legs deben ser del mismo partido')}}
   else if(!legOK(F.L))return er('Falta la selección'+(['Spread','Total'].includes(F.L.type)?' o la línea':''));
   if(!F.date)return er('Falta la fecha');if(!parseOdds(F.odds)){return er('Revisa el momio: usa −110, +150 o 1.91')}if(!(num(F.stake)>0))return er('Falta la cantidad apostada');if(F.res==='C'&&F.paid==='')return er('Falta el monto del cash out');
   const b=draftBet(),neu=!F.id;if(neu){b.id='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);b.ts=Date.now()}if(b.method&&!b.base)b.base=S.cfg['base'+b.method[1]];
@@ -653,7 +664,7 @@ const ACT={
  drill(d){const k=d.d||S.dim;if(k==='mes')S.F.per=d.v,S.F.day='';else if(k==='dia')S.F.day=d.v;else if(k==='eq')S.F.q=d.t;else S.F[k]=d.v;ACT.tab({v:'apuestas'})},
  new(d){openForm(null,d.m,d.m&&S.mo[d.m[1]])}, edit(d){const b=all().find(b=>b.id===d.id);if(b)openForm(b)}, closef(){$('#form').close()},
  res(d){const b=all().find(b=>b.id===d.id);if(b){save({...b,res:d.v});render();toast(`${RES[d.v]}: ${money(net({...b,res:d.v}),1)}`)}},
- scores(d,e){scores(e)}, link(d,e){link(e)}, game(d){const g=F.games.find(x=>x.gid===d.v);Object.assign(F.L,{gid:g.gid,a:g.a,h:g.h,tm:g.tm,d:F.date});if(g.fs)F.L.fs=g.fs;else delete F.L.fs;drawForm()},
+ scores(d,e){scores(e)}, link(d,e){link(e)}, gday(d){F.gday=d.v;drawGames()}, game(d){const g=F.games.flatMap(x=>x.g).find(x=>x.gid===d.v&&x.d===F.gday);Object.assign(F.L,{gid:g.gid,a:g.a,h:g.h,tm:g.tm,d:g.d});if(g.fs)F.L.fs=g.fs;else delete F.L.fs;drawForm()},
  addl(){if(!addLeg()){$('#ferr').textContent='Falta la selección o la línea de este leg';return}drawForm()}, rml(d){F.legs.splice(+d.v,1);parlayOdds();drawForm()},
  saveb(){saveBet()}, delb(){const id=F.id;ask('¿Borrar esta apuesta?','Tus estadísticas, saldos y la serie del método se recalculan sin ella.','Borrar',()=>{del(id);$('#form').close();render();toast('Apuesta borrada')})},
  nodemo(){S.cfg.noDemo=true;saveCfg();render()},
@@ -665,10 +676,11 @@ const ACT={
 function clearF(){S.F={per:'todo',sp:'',lg:'',ty:'',bk:'',me:'',st:'',q:'',day:''}}
 document.addEventListener('click',e=>{const s=e.target.closest('[data-set]');if(s&&F){const k=s.dataset.set,v=s.dataset.v==='_fut'?store.get('ap_fut','mex'):s.dataset.v;if(k==='lg'&&FUT.includes(v))store.set('ap_fut',v);
    if(k==='lg'){if(s.dataset.v==='_fut'&&LG[F.L.lg][1]==='Futbol')return;F.L={...F.L,lg:v,a:null,h:null,side:'',gid:undefined,fs:undefined,tm:undefined};F.games=null;F.tq='';if(F.L.type==='Futuro')F.L.pick='';loadTeams(v);drawForm();loadGames();return}
-   if(k==='type'){const l=F.L;if((v==='Futuro')!==(l.type==='Futuro')){l.a=l.h=null;l.pick='';for(const x of ['gid','fs','tm','d'])delete l[x]}l.type=v;l.side='';l.line=''}else if(k==='side')F.L.side=v;else if(k==='mode'){F.mode=v;if(v==='teaser'&&!F.legs.length){F.odds='-120';money3()}}else if(k==='book')F.book=F.book===v?'':v;else if(k==='method'){F.method=v;if(v)fromStofo()}else F[k]=v;
+   if(k==='type'){const l=F.L;if((v==='Futuro')!==(l.type==='Futuro')){l.a=l.h=null;l.pick='';for(const x of ['gid','fs','tm','d'])delete l[x]}l.type=v;l.side='';l.line=''}else if(k==='side')F.L.side=v;else if(k==='mode'){setMode(v);drawForm();loadGames();return}else if(k==='book')F.book=F.book===v?'':v;else if(k==='method'){F.method=v;if(v)fromStofo()}else F[k]=v;
    drawForm();return}
   const a=e.target.closest('[data-act]');if(a)ACT[a.dataset.act]?.(a.dataset,a)});
-function money3(){F.win=winOf(num(F.stake),parseOdds(F.odds))||''}
+function money3(){const o=parseOdds(F.odds);if(F.method&&num(F.win))F.stake=stakeOf(num(F.win),o)||'';else F.win=winOf(num(F.stake),o)||''}
+function setMode(v){const was=F.mode;if(v===was)return;F.mode=v;if(v==='single')return;if(was==='single'&&legOK(F.L)&&F.L.type!=='Futuro')addLeg();if(v==='sgp'){if(F.L.type==='Futuro'){F.L={...blank(),lg:F.L.lg}}const f=F.legs[0];if(f){F.L.lg=f.lg;for(const k of ['a','h','gid','tm','d','fs'])if(f[k]!=null)F.L[k]=f[k];else delete F.L[k]}}else if(was==='sgp'&&F.legs.length)F.L={...blank(),lg:F.L.lg};if(v==='teaser'&&(F.odds==='-110'||F.odds==='')){F.odds='-120';money3()}}
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.mo){S.mo[d.mo]=t.value;$('#mt-'+d.mo).textContent=montoA(+d.win,t.value);return}if(/^mv-[abtf]$/.test(t.id)){comi(t.id!=='mv-f');return}if(d.f==='q'){S.F.q=t.value;const p=t.selectionStart;render();const n=$('[data-f=q]');n.focus();n.setSelectionRange(p,p);return}
   if(!F)return;if(t.id==='i-tq'){F.tq=t.value;drawTeams();return}if(d.l){F.L[d.l]=t.value.replace('−','-');prev()}else if(d.b&&d.b!=='date'&&d.b!=='pts'){F[d.b]=t.type==='checkbox'?t.checked:t.value;if(['odds','stake','win'].includes(d.b))money2(d.b);prev()}});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
